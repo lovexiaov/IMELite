@@ -147,11 +147,6 @@ public class SoftKeyboardView extends View {
     mPaint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
     mFmi = mPaint.getFontMetricsInt();
     mSwipeHintColor = context.getResources().getColor(R.color.footnote_color);
-    // Force software drawing: hardware-accelerated RenderNode dirty-region
-    // clipping can restrict onDraw's Canvas to a single key rect on some
-    // devices, leaving the rest of the keyboard blank. Software layer draws
-    // the entire 30-key view reliably on every frame.
-    setLayerType(View.LAYER_TYPE_SOFTWARE, null);
   }
 
   public boolean setSoftKeyboard(SoftKeyboard softSkb) {
@@ -381,8 +376,6 @@ public class SoftKeyboardView extends View {
     }
 
     // The current key needs to be updated.
-    
-
     if (mRepeatForLongPress) {
       if (mMovingNeverHidePopupBalloon) {
         return onKeyPress(x, y, mLongPressTimer, true);
@@ -432,31 +425,11 @@ public class SoftKeyboardView extends View {
   }
 
   @Override protected void onDraw(Canvas canvas) {
-    if (null == mSoftKeyboard) {
-      // Never leave a blank KeyboardView when the keyboard has not been
-      // loaded yet or after a layout/state transition; paint the background
-      // so the IME degrades to a neutral strip instead of an empty screen.
-      Drawable bg = getBackground();
-      if (null != bg) {
-        bg.setBounds(0, 0, getWidth(), getHeight());
-        bg.draw(canvas);
-      }
-      return;
-    }
-
-    // Always paint the full background first so no area can stay blank.
-    if (getBackground() != null) {
-      getBackground().setBounds(0, 0, getWidth(), getHeight());
-      getBackground().draw(canvas);
-    } else {
-      canvas.drawColor(getResources().getColor(R.color.keyboard_background));
-    }
+    if (null == mSoftKeyboard) return;
 
     Environment env = Environment.getInstance();
     mNormalKeyTextSize = env.getKeyTextSize(false);
     mFunctionKeyTextSize = env.getKeyTextSize(true);
-
-    canvas.save();
     canvas.translate(mPaddingLeft, mPaddingTop);
 
     int rowNum = mSoftKeyboard.getRowNum();
@@ -482,8 +455,6 @@ public class SoftKeyboardView extends View {
       mPaint.setColor(0xa0000000);
       canvas.drawRect(0, 0, getWidth(), getHeight(), mPaint);
     }
-
-    canvas.restore();
   }
 
   private void drawSoftKey(Canvas canvas, SoftKey softKey, int keyXMargin, int keyYMargin) {

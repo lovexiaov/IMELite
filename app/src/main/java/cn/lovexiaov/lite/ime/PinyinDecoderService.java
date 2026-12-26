@@ -47,6 +47,7 @@ public class PinyinDecoderService extends Service {
 
   native static void nativeImSetFuzzyMask(int mask);
   native static String[] nativeGetCorrectionCandidates();
+  native static boolean[] nativeGetCorrectionFlags();
 
   native static boolean nativeImCloseDecoder();
 
@@ -271,6 +272,11 @@ public class PinyinDecoderService extends Service {
       List<String> out = new ArrayList<String>();
       if (null != arr) for (String s : arr) if (null != s) out.add(s);
       return out;
+    }
+
+    public boolean[] getCorrectionFlags() {
+      boolean[] flags = nativeGetCorrectionFlags();
+      return null != flags ? flags : new boolean[0];
     }
 
     public int getInt() {

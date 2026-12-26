@@ -116,6 +116,8 @@ extern "C" {
   size_t im_get_correction_count();
   /** Returns the UTF-8 correction candidate at index, or NULL. */
   const char *im_get_correction(size_t index);
+  /** True when the candidate at index came from tier-2 correction. */
+  bool im_is_correction(size_t index);
 
   /**
    * Use a spelling string(Pinyin string) to search. The engine will try to do

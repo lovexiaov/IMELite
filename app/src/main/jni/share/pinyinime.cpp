@@ -38,7 +38,9 @@ extern "C" {
   // Used to search Pinyin string and give the best candidate.
   MatrixSearch* matrix_search = NULL;
   static MatrixSearch* correction_search = NULL;
+  static const size_t kMaxCorrectionCandidates = 4;
   static std::vector<std::string> g_corrections;
+  static std::vector<bool> g_correction_flags;
   static const char kCorrectionAdjacent[][3] = {
       "qp", "aw", "ws", "ed", "df", "fg", "gh", "hj", "jk", "kl",
       "az", "sx", "dc", "fv", "gb", "hn", "jm",
@@ -77,11 +79,14 @@ extern "C" {
   }
   void im_close_correction_decoder() {
     if (NULL != correction_search) { correction_search->close(); delete correction_search; }
-    correction_search = NULL; g_corrections.clear();
+    correction_search = NULL; g_corrections.clear(); g_correction_flags.clear();
   }
   size_t im_get_correction_count() { return g_corrections.size(); }
   const char *im_get_correction(size_t index) {
     return index < g_corrections.size() ? g_corrections[index].c_str() : NULL;
+  }
+  bool im_is_correction(size_t index) {
+    return index < g_correction_flags.size() && g_correction_flags[index];
   }
   // Is py a complete, "clean" syllable string (no 1-letter syllable)?
   static bool is_clean_syllable_string(const char *py, size_t len) {
@@ -102,6 +107,7 @@ extern "C" {
     if (NULL == matrix_search) return 0;
     size_t exact_num = matrix_search->search(pybuf, pylen);
     g_corrections.clear();
+    g_correction_flags.clear();
     if (NULL == correction_search || NULL == pybuf || pylen == 0)
       return exact_num;
     // Clean complete Pinyin strings (renrenrenren / nihao / shenme / xiexie)
@@ -217,11 +223,11 @@ extern "C" {
     int saved_mask = SpellingParser::get_fuzzy_mask();
     SpellingParser::set_fuzzy_mask(0);
     size_t min_chars = 2;
-    for (size_t v = 0; v < variants.size() && g_corrections.size() < 10; v++) {
+    for (size_t v = 0; v < variants.size() && g_corrections.size() < kMaxCorrectionCandidates; v++) {
       correction_search->reset_search();
       size_t m = correction_search->search(variants[v].c_str(), variants[v].size());
       if (m == 0) continue;
-      for (size_t id = 0; id < m && g_corrections.size() < 10; id++) {
+      for (size_t id = 0; id < m && g_corrections.size() < kMaxCorrectionCandidates; id++) {
         if (!correction_search->get_candidate(id, buf16, kMaxLemmaSize + 2)) continue;
         size_t chars = 0;
         for (size_t j = 0; buf16[j]; j++) chars++;
@@ -230,7 +236,7 @@ extern "C" {
         bool dup = false;
         for (size_t e = 0; e < exact.size(); e++) if (exact[e] == exact_str) { dup = true; break; }
         if (!dup) for (size_t e = 0; e < g_corrections.size(); e++) if (g_corrections[e] == exact_str) { dup = true; break; }
-        if (!dup) g_corrections.push_back(exact_str);
+        if (!dup) { g_corrections.push_back(exact_str); g_correction_flags.push_back(true); }
       }
     }
     SpellingParser::set_fuzzy_mask(saved_mask);
@@ -322,6 +328,7 @@ extern "C" {
       return 0;
 
     g_corrections.clear();
+    g_correction_flags.clear();
     matrix_search->search(pybuf, pylen);
     return matrix_search->get_candidate_num();
   }

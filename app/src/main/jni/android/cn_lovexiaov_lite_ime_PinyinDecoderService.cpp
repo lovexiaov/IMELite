@@ -150,6 +150,16 @@ JNIEXPORT jint JNICALL nativeImSearchWithCorrection(JNIEnv* env, jclass jclazz,
   return jret;
 }
 
+JNIEXPORT jbooleanArray JNICALL nativeGetCorrectionFlags(JNIEnv* env, jclass clazz) {
+  size_t n = im_get_correction_count();
+  jbooleanArray arr = (jbooleanArray)env->NewBooleanArray((jsize)n);
+  for (size_t i = 0; i < n; i++) {
+    jboolean v = im_is_correction(i) ? JNI_TRUE : JNI_FALSE;
+    env->SetBooleanArrayRegion(arr, (jsize)i, 1, &v);
+  }
+  return arr;
+}
+
 JNIEXPORT jint JNICALL nativeImDelSearch(JNIEnv* env, jclass jclazz, jint pos,
                                          jboolean is_pos_in_splid,
                                          jboolean clear_fixed_this_step) {
@@ -389,6 +399,8 @@ static JNINativeMethod gMethods[] = {
             (void*) nativeImCloseDecoder },
     { "nativeImSearchWithCorrection", "([BII)I",
             (void*) nativeImSearchWithCorrection },
+    { "nativeGetCorrectionFlags", "()[Z",
+            (void*) nativeGetCorrectionFlags },
     { "nativeGetCorrectionCandidates", "()[Ljava/lang/String;",
             (void*) nativeGetCorrectionCandidates },
     { "nativeImSearch",  "([BI)I",

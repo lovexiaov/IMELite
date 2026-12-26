@@ -52,6 +52,7 @@ interface IPinyinDecoderService {
     String exportUserDict();
     int importUserDict(String data);
     List<String> getCorrectionCandidates();
+    boolean[] getCorrectionFlags();
     boolean imPinCandidateLemma(int candId);
     boolean imRemoveCandidateLemma(int candId);
 }

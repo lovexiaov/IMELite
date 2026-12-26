@@ -317,22 +317,29 @@ public class SoftKeyboard {
       }
     }
 
-    // If the position is outside the rectangles of all keys, find the
-    // nearest one.
+    // If the position is in a gap between keys or rows, snap to the nearest
+    // key across ALL visible rows. Restricting the fallback to the row that
+    // contains y leaves dead zones in the vertical gaps, so fast touch typing
+    // (where fingers often land slightly high/low) drops taps silently.
+    // Distance is measured to the nearest point of the key rectangle, with a
+    // small vertical bias so a tap in a horizontal row gap prefers the row
+    // whose edge is closer.
     SoftKey nearestKey = null;
     float nearestDis = Float.MAX_VALUE;
     for (int row = 0; row < rowNum; row++) {
       KeyRow keyRow = mKeyRows.get(row);
       if (KeyRow.ALWAYS_SHOW_ROW_ID != keyRow.mRowId && keyRow.mRowId != mEnabledRowId) continue;
-      if (y < keyRow.mTop || y >= keyRow.mBottom) continue;
-
       List<SoftKey> softKeys = keyRow.mSoftKeys;
       int keyNum = softKeys.size();
       for (int i = 0; i < keyNum; i++) {
         SoftKey sKey = softKeys.get(i);
-        int disx = (sKey.mLeft + sKey.mRight) / 2 - x;
-        int disy = (sKey.mTop + sKey.mBottom) / 2 - y;
-        float dis = disx * disx + disy * disy;
+        int dx = 0;
+        if (x < sKey.mLeft) dx = sKey.mLeft - x;
+        else if (x >= sKey.mRight) dx = x - sKey.mRight + 1;
+        int dy = 0;
+        if (y < sKey.mTop) dy = sKey.mTop - y;
+        else if (y >= sKey.mBottom) dy = y - sKey.mBottom + 1;
+        float dis = dx * dx + dy * dy * 1.25f;
         if (dis < nearestDis) {
           nearestDis = dis;
           nearestKey = sKey;

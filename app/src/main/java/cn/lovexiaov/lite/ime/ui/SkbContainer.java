@@ -30,7 +30,6 @@ import android.view.View;
 import android.view.View.OnTouchListener;
 import android.widget.PopupWindow;
 import android.widget.RelativeLayout;
-import android.widget.ViewFlipper;
 
 import cn.lovexiaov.lite.ime.common.Environment;
 import cn.lovexiaov.lite.ime.InputModeSwitcher;
@@ -81,7 +80,6 @@ public class SkbContainer extends RelativeLayout implements OnTouchListener {
 
   private Environment mEnvironment;
 
-  private ViewFlipper mSkbFlipper;
 
   /**
    * The popup balloon hint for key press/release.
@@ -312,10 +310,9 @@ public class SkbContainer extends RelativeLayout implements OnTouchListener {
     int skbHeight = mEnvironment.getSkbHeight();
 
     Resources r = mContext.getResources();
-    if (null == mSkbFlipper) {
-      mSkbFlipper = (ViewFlipper) findViewById(R.id.alpha_floatable);
+    if (null == mMajorView) {
+      mMajorView = (SoftKeyboardView) findViewById(R.id.alpha_view1);
     }
-    mMajorView = (SoftKeyboardView) mSkbFlipper.getChildAt(0);
 
     SoftKeyboard majorSkb = null;
     SkbPool skbPool = SkbPool.getInstance();
@@ -659,11 +656,6 @@ public class SkbContainer extends RelativeLayout implements OnTouchListener {
 
   @Override public boolean onTouchEvent(MotionEvent event) {
     super.onTouchEvent(event);
-
-    if (mSkbFlipper.isFlipping()) {
-      resetKeyPress(0);
-      return true;
-    }
 
     int x = (int) event.getX();
     int y = (int) event.getY();

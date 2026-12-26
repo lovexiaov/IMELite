@@ -14,24 +14,13 @@
      limitations under the License.
 -->
 <cn.lovexiaov.lite.ime.ui.SkbContainer xmlns:android="http://schemas.android.com/apk/res/android"
-  android:orientation="vertical"
   android:background="@drawable/skb_container_bg"
   android:layout_width="wrap_content"
   android:layout_height="wrap_content" >
 
-  <ViewFlipper
-    android:id="@+id/alpha_floatable"
+  <cn.lovexiaov.lite.ime.ui.SoftKeyboardView
+    android:id="@+id/alpha_view1"
     android:layout_alignParentBottom="true"
     android:layout_width="wrap_content"
-    android:layout_height="wrap_content" >
-
-   <cn.lovexiaov.lite.ime.ui.SoftKeyboardView
-     android:id="@+id/alpha_view1"
-     android:layout_width="wrap_content"
-     android:layout_height="wrap_content"/>
-   <cn.lovexiaov.lite.ime.ui.SoftKeyboardView
-     android:id="@+id/alpha_view2"
-     android:layout_width="wrap_content"
-     android:layout_height="wrap_content"/>
-  </ViewFlipper>
+    android:layout_height="wrap_content" />
 </cn.lovexiaov.lite.ime.ui.SkbContainer>

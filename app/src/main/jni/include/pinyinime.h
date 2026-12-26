@@ -95,6 +95,28 @@ extern "C" {
    */
   void im_set_fuzzy_mask(int mask);
 
+  /** Open a lightweight second MatrixSearch instance for tier-2 correction. */
+  bool im_open_correction_decoder(const char *fn_sys_dict,
+                                  const char *fn_usr_dict);
+  bool im_open_correction_decoder_fd(int sys_fd, long start_offset, long length,
+                                     const char *fn_usr_dict);
+  void im_close_correction_decoder();
+
+  /**
+   * Precision-first two-tier Pinyin search. Tier 1 is an exact search on the
+   * primary decoder; tier 2 is only run when exact candidates are fewer than
+   * min_exact, generating 1-edit candidate Pinyin strings (omission / adjacent
+   * insertion / adjacent substitution / transposition) and appending their
+   * results after exact candidates, deduplicated. Returns total candidate
+   * count via primary decoder (exact + corrections).
+   */
+  size_t im_search_with_correction(const char *pybuf, size_t pylen,
+                                   size_t min_exact);
+  /** Number of tier-2 correction candidates appended by the last search. */
+  size_t im_get_correction_count();
+  /** Returns the UTF-8 correction candidate at index, or NULL. */
+  const char *im_get_correction(size_t index);
+
   /**
    * Use a spelling string(Pinyin string) to search. The engine will try to do
    * an incremental search based on its previous search result, so if the new

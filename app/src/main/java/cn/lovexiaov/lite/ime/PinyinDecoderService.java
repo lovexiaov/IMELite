@@ -29,6 +29,7 @@ import cn.lovexiaov.lite.ime.common.Environment;
 import java.io.FileDescriptor;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Vector;
 
@@ -45,10 +46,12 @@ public class PinyinDecoderService extends Service {
   native static void nativeImSetMaxLens(int maxSpsLen, int maxHzsLen);
 
   native static void nativeImSetFuzzyMask(int mask);
+  native static String[] nativeGetCorrectionCandidates();
 
   native static boolean nativeImCloseDecoder();
 
   native static int nativeImSearch(byte pyBuf[], int pyLen);
+  native static int nativeImSearchWithCorrection(byte pyBuf[], int pyLen, int minExact);
 
   native static int nativeImDelSearch(int pos, boolean is_pos_in_splid,
       boolean clear_fixed_this_step);
@@ -263,6 +266,13 @@ public class PinyinDecoderService extends Service {
   }
 
   private final IPinyinDecoderService.Stub mBinder = new IPinyinDecoderService.Stub() {
+    public List<String> getCorrectionCandidates() {
+      String[] arr = nativeGetCorrectionCandidates();
+      List<String> out = new ArrayList<String>();
+      if (null != arr) for (String s : arr) if (null != s) out.add(s);
+      return out;
+    }
+
     public int getInt() {
       return 12345;
     }
@@ -272,7 +282,9 @@ public class PinyinDecoderService extends Service {
     }
 
     public int imSearch(byte[] pyBuf, int pyLen) {
-      return nativeImSearch(pyBuf, pyLen);
+      // Precision-first two-tier search: exact candidates first, correction
+      // candidates appended only when exact results are insufficient.
+      return nativeImSearchWithCorrection(pyBuf, pyLen, 3);
     }
 
     public int imDelSearch(int pos, boolean is_pos_in_splid, boolean clear_fixed_this_step) {

@@ -1610,6 +1610,19 @@ public class PinyinIME extends InputMethodService {
     String phraseKey = composing != null && composing.length() > 0 ? composing : raw;
     hits.addAll(PhraseCandidateMatcher.match(
         PhraseStore.getInstance(this).getPhrases(), phraseKey));
+    // Tier-2 spelling corrections go AFTER exact candidates and phrase hits,
+    // so they can never hijack the exact Top-1.
+    if (null != mDecInfo.mIPinyinDecoderService && raw.length() >= 2) {
+      try {
+        List<String> corrections =
+            mDecInfo.mIPinyinDecoderService.getCorrectionCandidates();
+        for (String c : corrections) {
+          if (null != c && !hits.contains(c)) hits.add(c);
+          if (hits.size() >= PhraseCandidateMatcher.MAX_HITS) break;
+        }
+      } catch (RemoteException e) {
+      }
+    }
     if (hits.isEmpty()) return;
     int limit = Math.min(hits.size(), PhraseCandidateMatcher.MAX_HITS);
     for (int i = limit - 1; i >= 0; i--) {

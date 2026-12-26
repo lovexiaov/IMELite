@@ -54,7 +54,7 @@ JNIEXPORT jboolean JNICALL nativeImOpenDecoder(JNIEnv* env, jclass jclazz,
   jboolean jret = JNI_FALSE;
 
   if (im_open_decoder((const char*)fsd, (const char*)fud))
-    jret = JNI_TRUE;
+    jret = im_open_correction_decoder((const char*)fsd, (const char*)fud) ? JNI_TRUE : JNI_TRUE;
 
   (*env).ReleaseByteArrayElements(fn_sys_dict, fsd, 0);
   (*env).ReleaseByteArrayElements(fn_usr_dict, fud, 0);
@@ -73,8 +73,14 @@ JNIEXPORT jboolean JNICALL nativeImOpenDecoderFd(JNIEnv* env, jclass jclazz,
   jboolean jret = JNI_FALSE;
 
   int newfd = dup(fd);
-  if (newfd >= 0 && im_open_decoder_fd(newfd, startoffset, length, (const char*)fud))
+  if (newfd >= 0 && im_open_decoder_fd(newfd, startoffset, length, (const char*)fud)) {
+    int newfd2 = dup(fd);
+    if (newfd2 >= 0) {
+      im_open_correction_decoder_fd(newfd2, startoffset, length, (const char*)fud);
+      close(newfd2);
+    }
     jret = JNI_TRUE;
+  }
 
   if (newfd >= 0)
     close(newfd);
@@ -114,6 +120,33 @@ JNIEXPORT jint JNICALL nativeImSearch(JNIEnv* env, jclass jclazz,
 
   (*env).ReleaseByteArrayElements(pybuf, array_body, 0);
 
+  return jret;
+}
+
+JNIEXPORT jobjectArray JNICALL nativeGetCorrectionCandidates(JNIEnv* env, jclass clazz) {
+  size_t n = im_get_correction_count();
+  jobjectArray arr = (jobjectArray)env->NewObjectArray(
+      (jsize)n, env->FindClass("java/lang/String"), NULL);
+  for (size_t i = 0; i < n; i++) {
+    const char *s = im_get_correction(i);
+    if (s != NULL) {
+      jstring js = env->NewStringUTF(s);
+      env->SetObjectArrayElement(arr, (jsize)i, js);
+      env->DeleteLocalRef(js);
+    }
+  }
+  return arr;
+}
+
+JNIEXPORT jint JNICALL nativeImSearchWithCorrection(JNIEnv* env, jclass jclazz,
+                                                    jbyteArray pybuf, jint pylen,
+                                                    jint min_exact) {
+  jbyte *array_body = (*env).GetByteArrayElements(pybuf, 0);
+  jint jret = 0;
+  if (NULL != array_body) {
+    jret = im_search_with_correction((const char*)array_body, pylen, (size_t)min_exact);
+  }
+  (*env).ReleaseByteArrayElements(pybuf, array_body, 0);
   return jret;
 }
 
@@ -354,6 +387,10 @@ static JNINativeMethod gMethods[] = {
             (void*) nativeImSetFuzzyMask },
     { "nativeImCloseDecoder", "()Z",
             (void*) nativeImCloseDecoder },
+    { "nativeImSearchWithCorrection", "([BII)I",
+            (void*) nativeImSearchWithCorrection },
+    { "nativeGetCorrectionCandidates", "()[Ljava/lang/String;",
+            (void*) nativeGetCorrectionCandidates },
     { "nativeImSearch",  "([BI)I",
             (void*) nativeImSearch },
     { "nativeImDelSearch",  "(IZZ)I",

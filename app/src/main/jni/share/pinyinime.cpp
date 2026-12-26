@@ -15,6 +15,12 @@
  */
 
 #include <stdlib.h>
+#include <string.h>
+#include <vector>
+#include <string>
+#include <algorithm>
+#include <stdio.h>
+#include <stdio.h>
 #include "../include/pinyinime.h"
 #include "../include/dicttrie.h"
 #include "../include/matrixsearch.h"
@@ -31,6 +37,205 @@ extern "C" {
 
   // Used to search Pinyin string and give the best candidate.
   MatrixSearch* matrix_search = NULL;
+  static MatrixSearch* correction_search = NULL;
+  static std::vector<std::string> g_corrections;
+  static const char kCorrectionAdjacent[][3] = {
+      "qp", "aw", "ws", "ed", "df", "fg", "gh", "hj", "jk", "kl",
+      "az", "sx", "dc", "fv", "gb", "hn", "jm",
+      "qa", "ws", "ed", "rf", "tg", "yh", "uj", "ik", "op",
+  };
+  static bool is_full_syllable_string(const char *py, size_t len) {
+    if (len == 0 || len > 32) return false;
+    uint16 ids[16], start_pos[17];
+    bool last_pre = false;
+    SpellingParser parser;
+    uint16 n = parser.splstr_to_idxs_f(py, (uint16)len, ids, start_pos, 16, last_pre);
+    return n > 0 && start_pos[n] == len;
+  }
+  static void utf16_to_utf8(const char16 *s, std::string &out) {
+    out.clear();
+    char buf[256]; size_t pos = 0;
+    for (size_t j = 0; s[j] && pos + 4 < sizeof(buf); j++) {
+      uint16 c = s[j];
+      if (c < 0x80) buf[pos++] = (char)c;
+      else if (c < 0x800) { buf[pos++] = (char)(0xC0 | (c >> 6)); buf[pos++] = (char)(0x80 | (c & 0x3F)); }
+      else { buf[pos++] = (char)(0xE0 | (c >> 12)); buf[pos++] = (char)(0x80 | ((c >> 6) & 0x3F)); buf[pos++] = (char)(0x80 | (c & 0x3F)); }
+    }
+    buf[pos] = '\0'; out.assign(buf);
+  }
+  bool im_open_correction_decoder(const char *fn_sys_dict, const char *fn_usr_dict) {
+    if (NULL != correction_search) delete correction_search;
+    correction_search = new MatrixSearch();
+    return NULL != correction_search && correction_search->init(fn_sys_dict, fn_usr_dict);
+  }
+  bool im_open_correction_decoder_fd(int sys_fd, long start_offset, long length,
+                                     const char *fn_usr_dict) {
+    if (NULL != correction_search) delete correction_search;
+    correction_search = new MatrixSearch();
+    return NULL != correction_search &&
+        correction_search->init_fd(sys_fd, start_offset, length, fn_usr_dict);
+  }
+  void im_close_correction_decoder() {
+    if (NULL != correction_search) { correction_search->close(); delete correction_search; }
+    correction_search = NULL; g_corrections.clear();
+  }
+  size_t im_get_correction_count() { return g_corrections.size(); }
+  const char *im_get_correction(size_t index) {
+    return index < g_corrections.size() ? g_corrections[index].c_str() : NULL;
+  }
+  // Is py a complete, "clean" syllable string (no 1-letter syllable)?
+  static bool is_clean_syllable_string(const char *py, size_t len) {
+    if (len == 0 || len > 32) return false;
+    uint16 ids[16], sp[17];
+    bool last_pre = false;
+    SpellingParser parser;
+    uint16 n = parser.splstr_to_idxs_f(py, (uint16)len, ids, sp, 16, last_pre);
+    if (n == 0 || sp[n] != len) return false;
+    for (uint16 i = 0; i < n; i++) {
+      if (sp[i + 1] - sp[i] < 2) return false;  // suspicious 1-letter syllable
+    }
+    return true;
+  }
+
+  size_t im_search_with_correction(const char *pybuf, size_t pylen,
+                                   size_t min_exact) {
+    if (NULL == matrix_search) return 0;
+    size_t exact_num = matrix_search->search(pybuf, pylen);
+    g_corrections.clear();
+    if (NULL == correction_search || NULL == pybuf || pylen == 0)
+      return exact_num;
+    // Clean complete Pinyin strings (renrenrenren / nihao / shenme / xiexie)
+    // are never touched. Strings with invalid or 1-letter tail syllables
+    // (shenem, niho) enter tier 2.
+    if (exact_num >= min_exact && is_clean_syllable_string(pybuf, pylen))
+      return exact_num;
+
+    std::vector<std::string> variants;
+    uint16 idxs[kMaxLemmaSize], starts[kMaxLemmaSize + 1];
+    bool last_pre = false;
+    SpellingParser parser;
+    uint16 n = parser.splstr_to_idxs_f(pybuf, (uint16)pylen, idxs, starts,
+                                       kMaxLemmaSize, last_pre);
+    char seg[32], fixed[64], tmp[32];
+    const char kVowels[] = "aeiou";
+
+    // Generate 1-edit variants by merging two adjacent exact segments and
+    // correcting the merged segment only (keeps earlier syllables intact).
+    // Also handle the case where the tail is not parsed at all: take the last
+    // 2..4 typed letters as the editable segment.
+    uint16 pairs = n > 0 ? n - 1 : 0;
+    for (uint16 s = 0; s <= pairs; s++) {
+      uint16 a, b;
+      if (n > 0 && s < pairs) {
+        a = starts[s]; b = starts[s + 2];
+      } else {
+        // Editable tail: last 3 or 4 letters of the typed string.
+        a = (uint16)(pylen > 3 ? pylen - 3 : 0);
+        b = (uint16)pylen;
+      }
+      if (b <= a || b - a > 7) continue;
+      uint16 mlen = b - a;
+      memcpy(seg, pybuf + a, mlen); seg[mlen] = '\0';
+
+      // Helper lambda: emit a candidate only if the whole fixed string is a
+      // clean syllable string (no leftover letters, no 1-letter syllable).
+      auto emit = [&](const char *newseg, size_t nlen) {
+        if (nlen < 2 || nlen > 7) return;
+        memcpy(fixed, pybuf, a);
+        memcpy(fixed + a, newseg, nlen);
+        memcpy(fixed + a + nlen, pybuf + b, pylen - b);
+        fixed[pylen - mlen + nlen] = '\0';
+        if (is_clean_syllable_string(fixed, pylen - mlen + nlen)) variants.push_back(std::string(fixed));
+      };
+
+      // 1) Adjacent transposition (em -> me).
+      for (uint16 i = 0; i + 1 < mlen; i++) {
+        memcpy(tmp, seg, mlen); tmp[mlen] = '\0';
+        char t = tmp[i]; tmp[i] = tmp[i + 1]; tmp[i + 1] = t;
+        emit(tmp, mlen);
+      }
+      // 2) Adjacent QWERTY key substitution.
+      for (uint16 i = 0; i < mlen; i++) {
+        for (size_t k = 0; k < sizeof(kCorrectionAdjacent)/sizeof(kCorrectionAdjacent[0]); k++) {
+          char c1 = kCorrectionAdjacent[k][0], c2 = kCorrectionAdjacent[k][1];
+          if (seg[i] != c1 && seg[i] != c2) continue;
+          memcpy(tmp, seg, mlen); tmp[mlen] = '\0';
+          tmp[i] = seg[i] == c1 ? c2 : c1;
+          emit(tmp, mlen);
+        }
+      }
+      // 3) Omission (delete one letter).
+      for (uint16 i = 0; i < mlen; i++) {
+        memcpy(tmp, seg, i); memcpy(tmp + i, seg + i + 1, mlen - i - 1);
+        tmp[mlen - 1] = '\0';
+        emit(tmp, mlen - 1);
+      }
+      // 4) Insertion of a vowel at a consonant/vowel or vowel/consonant
+      // boundary (recover missed keystroke, e.g. ho -> hao), avoiding
+      // nonsense insertions inside a vowel run or before a vowel.
+      for (uint16 i = 0; i <= mlen; i++) {
+        bool prev_v = i > 0 && strchr(kVowels, seg[i - 1]) != NULL;
+        bool next_v = i < mlen && strchr(kVowels, seg[i]) != NULL;
+        if (prev_v && next_v) continue;
+        for (size_t v = 0; v < sizeof(kVowels) - 1; v++) {
+          memcpy(tmp, seg, i); tmp[i] = kVowels[v];
+          memcpy(tmp + i + 1, seg + i, mlen - i); tmp[mlen + 1] = '\0';
+          emit(tmp, mlen + 1);
+        }
+      }
+    }
+    // Also try 1-edit corrections on the entire string when it ends with a
+    // suspicious (1-letter) syllable, e.g. shenem -> shenme.
+    if (n > 0 && starts[n] == pylen && starts[n] - starts[n - 1] == 1) {
+      char all[32];
+      memcpy(all, pybuf, pylen); all[pylen] = '\0';
+      for (uint16 i = 0; i + 1 < pylen; i++) {
+        if (all[i] == all[i + 1]) continue;
+        memcpy(tmp, all, pylen + 1);
+        char t = tmp[i]; tmp[i] = tmp[i + 1]; tmp[i + 1] = t;
+      }
+      for (uint16 i = 0; i < pylen; i++) {
+        for (size_t k = 0; k < sizeof(kCorrectionAdjacent)/sizeof(kCorrectionAdjacent[0]); k++) {
+          char c1 = kCorrectionAdjacent[k][0], c2 = kCorrectionAdjacent[k][1];
+          if (all[i] != c1 && all[i] != c2) continue;
+          memcpy(tmp, all, pylen + 1);
+          tmp[i] = all[i] == c1 ? c2 : c1;
+        }
+      }
+    }
+    std::sort(variants.begin(), variants.end());
+    variants.erase(std::unique(variants.begin(), variants.end()), variants.end());
+
+    std::string exact_str;
+    std::vector<std::string> exact;
+    char16 buf16[kMaxLemmaSize + 2];
+    for (size_t id = 0; id < exact_num; id++) {
+      if (matrix_search->get_candidate(id, buf16, kMaxLemmaSize + 2)) {
+        utf16_to_utf8(buf16, exact_str); exact.push_back(exact_str);
+      }
+    }
+    int saved_mask = SpellingParser::get_fuzzy_mask();
+    SpellingParser::set_fuzzy_mask(0);
+    size_t min_chars = 2;
+    for (size_t v = 0; v < variants.size() && g_corrections.size() < 10; v++) {
+      correction_search->reset_search();
+      size_t m = correction_search->search(variants[v].c_str(), variants[v].size());
+      if (m == 0) continue;
+      for (size_t id = 0; id < m && g_corrections.size() < 10; id++) {
+        if (!correction_search->get_candidate(id, buf16, kMaxLemmaSize + 2)) continue;
+        size_t chars = 0;
+        for (size_t j = 0; buf16[j]; j++) chars++;
+        if (chars < min_chars) continue;
+        utf16_to_utf8(buf16, exact_str);
+        bool dup = false;
+        for (size_t e = 0; e < exact.size(); e++) if (exact[e] == exact_str) { dup = true; break; }
+        if (!dup) for (size_t e = 0; e < g_corrections.size(); e++) if (g_corrections[e] == exact_str) { dup = true; break; }
+        if (!dup) g_corrections.push_back(exact_str);
+      }
+    }
+    SpellingParser::set_fuzzy_mask(saved_mask);
+    return exact_num;
+  }
 
   char16 predict_buf[kMaxPredictNum][kMaxPredictSize + 1];
 
@@ -59,6 +264,7 @@ extern "C" {
   }
 
   void im_close_decoder() {
+    im_close_correction_decoder();
     if (NULL != matrix_search) {
       matrix_search->close();
       delete matrix_search;
@@ -115,6 +321,7 @@ extern "C" {
     if (NULL == matrix_search)
       return 0;
 
+    g_corrections.clear();
     matrix_search->search(pybuf, pylen);
     return matrix_search->get_candidate_num();
   }

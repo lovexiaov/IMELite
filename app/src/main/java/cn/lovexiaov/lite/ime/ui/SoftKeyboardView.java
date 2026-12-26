@@ -147,6 +147,11 @@ public class SoftKeyboardView extends View {
     mPaint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
     mFmi = mPaint.getFontMetricsInt();
     mSwipeHintColor = context.getResources().getColor(R.color.footnote_color);
+    // Force software drawing: hardware-accelerated RenderNode dirty-region
+    // clipping can restrict onDraw's Canvas to a single key rect on some
+    // devices, leaving the rest of the keyboard blank. Software layer draws
+    // the entire 30-key view reliably on every frame.
+    setLayerType(View.LAYER_TYPE_SOFTWARE, null);
   }
 
   public boolean setSoftKeyboard(SoftKeyboard softSkb) {
@@ -437,6 +442,14 @@ public class SoftKeyboardView extends View {
         bg.draw(canvas);
       }
       return;
+    }
+
+    // Always paint the full background first so no area can stay blank.
+    if (getBackground() != null) {
+      getBackground().setBounds(0, 0, getWidth(), getHeight());
+      getBackground().draw(canvas);
+    } else {
+      canvas.drawColor(getResources().getColor(R.color.keyboard_background));
     }
 
     Environment env = Environment.getInstance();

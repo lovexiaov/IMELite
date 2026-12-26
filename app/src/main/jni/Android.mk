@@ -27,7 +27,7 @@ LOCAL_C_INCLUDES += $(JNI_H_INCLUDE)
 LOCAL_MODULE := libjni_pinyinime
 # LOCAL_SHARED_LIBRARIES := libcutils_prebuilt libutils
 LOCAL_MODULE_TAGS := optional
-LOCAL_LDLIBS := -llog -lc++_shared
+LOCAL_LDLIBS := -llog
 # Align ELF LOAD segments to 16 KB so the same library loads on devices with
 # 16 KB pages (Android 15+) without compatibility mode. NDK r28+ does this by
 # default; the flag is harmless on 4 KB page devices.

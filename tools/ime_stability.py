@@ -90,6 +90,20 @@ def main():
         shot = '/tmp/ime_stability_%s.png' % word
         sh('android screen capture -o ' + shot)
         print('  %-14s white=%5.1f%%  %s' % (word, key_white_ratio(shot), candidate_ocr(shot)))
+    print('=== gap-offset words (+8x/+4y, 30ms/key) ===')
+    for word in WORDS:
+        assert_ime()
+        for _ in range(20):
+            sh('adb shell input keyevent 67')
+        time.sleep(0.1)
+        for ch in word:
+            x, y = KEY_COORDS[ch]
+            sh('adb shell input tap %d %d' % (x + 8, y + 4))
+            time.sleep(0.03)
+        time.sleep(0.35)
+        shot = '/tmp/ime_stability_gap_%s.png' % word
+        sh('android screen capture -o ' + shot)
+        print('  %-14s white=%5.1f%%  %s' % (word, key_white_ratio(shot), candidate_ocr(shot)))
     print('=== 200 random fast taps (10ms/key) ===')
     assert_ime()
     random.seed(123)

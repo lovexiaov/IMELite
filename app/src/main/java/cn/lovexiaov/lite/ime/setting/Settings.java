@@ -43,6 +43,7 @@ public class Settings {
   public static final String KEY_DIGIT_SUPERSCRIPT = "setting_digit_superscript";
   /** Preference key for the subtle space-bar cursor-slide hint. */
   public static final String KEY_SPACE_SLIDE_HINT = "setting_space_slide_hint";
+  public static final String KEY_TOUCH_CALIBRATION = "setting_touch_calibration";
 
   public static final int ONE_HANDED_OFF = 0;
   public static final int ONE_HANDED_LEFT = 1;
@@ -79,6 +80,12 @@ public class Settings {
     if (null == context) return true;
     return PreferenceManager.getDefaultSharedPreferences(context.getApplicationContext())
         .getBoolean(KEY_SPACE_SLIDE_HINT, true);
+  }
+
+  public static boolean isTouchCalibrationEnabled(Context context) {
+    if (null == context) return true;
+    return PreferenceManager.getDefaultSharedPreferences(context.getApplicationContext())
+        .getBoolean(KEY_TOUCH_CALIBRATION, true);
   }
 
   public static boolean isAutoCollapseCandidates(Context context) {

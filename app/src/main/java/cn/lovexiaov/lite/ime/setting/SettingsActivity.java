@@ -47,6 +47,7 @@ import cn.lovexiaov.lite.ime.IPinyinDecoderService;
 import cn.lovexiaov.lite.ime.PhraseStore;
 import cn.lovexiaov.lite.ime.PinyinDecoderService;
 import cn.lovexiaov.lite.ime.R;
+import cn.lovexiaov.lite.ime.ui.TouchCalibrator;
 
 /**
  * Setting activity of Pinyin IME.
@@ -125,6 +126,9 @@ public class SettingsActivity extends PreferenceActivity
         getString(R.string.setting_import_userdict_key));
     if (null != importUserDict) importUserDict.setOnPreferenceClickListener(this);
     if (null != clearLearning) clearLearning.setOnPreferenceClickListener(this);
+    Preference resetCalibration = prefSet.findPreference(
+        getString(R.string.setting_reset_touch_calibration));
+    if (null != resetCalibration) resetCalibration.setOnPreferenceClickListener(this);
 
     Settings.getInstance(PreferenceManager.getDefaultSharedPreferences(getApplicationContext()));
 
@@ -195,6 +199,12 @@ public class SettingsActivity extends PreferenceActivity
     }
     if (key.equals(getString(R.string.setting_import_userdict_key))) {
       importUserDict();
+      return true;
+    }
+    if (key.equals(getString(R.string.setting_reset_touch_calibration))) {
+      new TouchCalibrator(this).reset();
+      Toast.makeText(this, R.string.setting_touch_calibration_reset_done,
+          Toast.LENGTH_SHORT).show();
       return true;
     }
     if (key.equals(getString(R.string.setting_clear_learning_key))) {

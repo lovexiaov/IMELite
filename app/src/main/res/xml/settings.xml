@@ -42,6 +42,13 @@
         android:summaryOff="@string/setting_disabled"/>
 
       <CheckBoxPreference
+        android:key="@string/setting_touch_calibration"
+        android:title="@string/setting_touch_calibration_title"
+        android:summary="@string/setting_touch_calibration_summary"
+        android:defaultValue="true"
+        android:persistent="true"/>
+
+      <CheckBoxPreference
         android:key="@string/setting_auto_cap_key"
         android:title="@string/setting_auto_cap_title"
         android:summary="@string/setting_auto_cap_summary"
@@ -185,6 +192,11 @@
         android:key="@string/setting_import_userdict_key"
         android:title="@string/setting_import_userdict_title"
         android:summary="@string/setting_import_userdict_summary"
+        android:persistent="false"/>
+      <Preference
+        android:key="@string/setting_reset_touch_calibration"
+        android:title="@string/setting_reset_touch_calibration_title"
+        android:summary="@string/setting_reset_touch_calibration_summary"
         android:persistent="false"/>
       <Preference
         android:key="@string/setting_clear_learning_key"

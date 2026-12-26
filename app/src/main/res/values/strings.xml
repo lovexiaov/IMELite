@@ -49,6 +49,13 @@
     <string name="setting_vibrate_title">按键震动</string>
     <string name="setting_prediction_title">联想输入</string>
     <string name="setting_auto_cap_key">setting_auto_cap</string>
+    <string name="setting_touch_calibration">setting_touch_calibration</string>
+    <string name="setting_touch_calibration_title">自适应落点校准</string>
+    <string name="setting_touch_calibration_summary">按你的实际落指习惯微调按键命中，纯本地保存</string>
+    <string name="setting_reset_touch_calibration">setting_reset_touch_calibration</string>
+    <string name="setting_reset_touch_calibration_title">重置落点校准</string>
+    <string name="setting_reset_touch_calibration_summary">清除已学习的按键偏移，恢复默认键位</string>
+    <string name="setting_touch_calibration_reset_done">已重置落点校准</string>
     <string name="setting_auto_cap_title">句首自动大写</string>
     <string name="setting_auto_cap_summary">英文输入时自动把句首字母大写</string>
     <string name="setting_double_space_key">setting_double_space_period</string>

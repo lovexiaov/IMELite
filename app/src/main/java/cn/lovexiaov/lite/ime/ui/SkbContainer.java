@@ -52,6 +52,7 @@ public class SkbContainer extends RelativeLayout implements OnTouchListener {
   private final int mMoveTolerance;
   /** Slop (px) allowed before a tap on a plain character key follows the finger. */
   private final int mTapKeySlopPx;
+  private TouchCalibrator mCalibrator;
 
   /**
    * If this member is true, PopupWindow is used to show on-key highlight
@@ -216,6 +217,7 @@ public class SkbContainer extends RelativeLayout implements OnTouchListener {
     float density = context.getResources().getDisplayMetrics().density;
     mMoveTolerance = Math.max(6, Math.round(4f * density));
     mTapKeySlopPx = Math.max(18, Math.round(10f * density));
+    mCalibrator = new TouchCalibrator(context);
     mMinGesturePx = Math.max(1, Math.round(20f * density));
     mTapCancelSlopPx = Math.max(mMoveTolerance * 2, Math.round(12f * density));
     mBalloonPopup = new BalloonHint(context, this, MeasureSpec.AT_MOST);
@@ -692,13 +694,25 @@ public class SkbContainer extends RelativeLayout implements OnTouchListener {
 
         mSkv = null;
         mSoftKeyDown = null;
+        float downX = x - (null != mCalibrator ? mCalibrator.getOffsetX() : 0f);
+        float downY = y - (null != mCalibrator ? mCalibrator.getOffsetY() : 0f);
         mSkv = inKeyboardView(x, y, mSkvPosInContainer);
         if (null != mSkv) {
           mSoftKeyDown =
-              mSkv.onKeyPress(x - mSkvPosInContainer[0], y - mSkvPosInContainer[1], mLongPressTimer,
-                  false);
+              mSkv.onKeyPress((int) downX - mSkvPosInContainer[0],
+                  (int) downY - mSkvPosInContainer[1], mLongPressTimer, false);
+          // Learn only when the uncalibrated tap fell outside the hit key.
+          if (null != mSoftKeyDown && null != mCalibrator) {
+            int l = mSoftKeyDown.mLeft + mSkvPosInContainer[0];
+            int t = mSoftKeyDown.mTop + mSkvPosInContainer[1];
+            int r = mSoftKeyDown.mRight + mSkvPosInContainer[0];
+            int b = mSoftKeyDown.mBottom + mSkvPosInContainer[1];
+            if (x < l || x >= r || y < t || y >= b) {
+              mCalibrator.observeGapTap(x, y, l, t, r, b);
+            }
+          }
         }
-        beginKeyGesture(x, y, mSoftKeyDown);
+        beginKeyGesture((int) downX, (int) downY, mSoftKeyDown);
         break;
 
       case MotionEvent.ACTION_MOVE:

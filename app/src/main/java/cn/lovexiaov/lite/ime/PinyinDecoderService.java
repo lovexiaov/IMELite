@@ -136,7 +136,13 @@ public class PinyinDecoderService extends Service {
     SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
     int mask = 0;
     // Spelling typo tolerance is independent of the dialect fuzzy-Pinyin
-    // master switch, so it stays active even when fuzzy rules are off.
+    // master switch, so it stays active when explicitly enabled.
+    // TODO(precision-first typo tolerance): currently equal-length typo
+    // variants share the same search tier as exact Pinyin, so repeated exact
+    // syllables like "renrenrenren" can be hijacked by "fenfenfenfen" ->
+    // 纷纷纷纷. Rework into a second-tier fallback (exact search first,
+    // typo search only when exact results are insufficient) before enabling
+    // by default again.
     if (prefs.getBoolean(context.getString(R.string.setting_typo_tolerance), false)) {
       mask |= FUZZY_TYPO_TOLERANCE;
     }
